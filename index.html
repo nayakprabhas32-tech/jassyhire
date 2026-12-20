@@ -404,3 +404,1778 @@ String(d.getDate()).padStart(2,"0");
 
 function fmt(d){
 return d?new Date(d+"T12:00:00").toLocaleDateString(
+"en-IN",{day:"numeric",month:"short",year:"numeric"}):"—";
+}
+
+function save(){
+try{localStorage.setItem(key,JSON.stringify(db))}
+catch{toast("Storage unavailable. Please export a backup.")}
+}
+
+function toast(t){
+$("toast").textContent=t;
+$("toast").classList.remove("hidden");
+clearTimeout(timer);
+timer=setTimeout(()=>$("toast").classList.add("hidden"),3000);
+}
+
+function menu(){
+$("sidebar").classList.toggle("open");
+$("shade").classList.toggle("open");
+}
+
+function theme(){
+db.light=!db.light;
+save();
+applyTheme();
+}
+
+function applyTheme(){
+document.body.classList.toggle("light",db.light);
+$("theme").textContent=db.light?"☾":"☀";
+}
+
+function progress(a,b){
+return b?Math.round(a/b*100):0;
+}
+
+function bar(n){
+return `<div class="bar"><span style="width:${
+Math.max(0,Math.min(100,Number(n)||0))
+}%"></span></div>`;
+}
+
+function button(text,action,style=""){
+return `<button class="btn ${style}" onclick="${action}">
+${text}</button>`;
+}
+
+function safeURL(u){
+try{
+let url=new URL(u);
+return ["https:","http:"].includes(url.protocol)?url.href:"";
+}catch{return ""}
+}
+
+function link(url,text,style="ghost small"){
+let u=safeURL(url);
+return u?`<a class="btn ${style}" href="${esc(u)}"
+target="_blank" rel="noopener noreferrer">${esc(text)} ↗</a>`:"";
+}
+
+function badge(s){
+let c=["Offer","Accepted","Completed","Solved","Ready"].includes(s)?
+"success":["Rejected","Withdrawn"].includes(s)?"fail":
+["Interview","Assessment","HR Round"].includes(s)?"warning":"";
+
+return `<span class="badge ${c}">${esc(s)}</span>`;
+}
+
+function field(name,label,value="",type="text",required=false){
+return `<label class="field">${label}
+<input name="${name}" id="f_${name}" type="${type}"
+value="${esc(value)}" ${required?"required":""}></label>`;
+}
+
+function area(name,label,value=""){
+return `<label class="field full">${label}
+<textarea name="${name}" id="f_${name}">${esc(value)}</textarea>
+</label>`;
+}
+
+function select(name,label,options,value=""){
+return `<label class="field">${label}
+<select name="${name}" id="f_${name}">
+${options.map(x=>`<option ${x===value?"selected":""}>
+${esc(x)}</option>`).join("")}
+</select></label>`;
+}
+
+function empty(t){
+return `<div class="empty"><div>◇</div>${t}</div>`;
+}
+
+function heading(title,sub,action=""){
+return `<div class="between pagehead">
+<div><h1>${title}</h1><div class="muted">${sub}</div></div>
+${action}</div>`;
+}
+
+function stat(title,value,icon,description){
+return `<div class="card">
+<div class="between"><span class="muted">${title}</span>
+<div class="statIcon">${icon}</div></div>
+<div class="statNumber">${value}</div>
+<small>${description}</small></div>`;
+}
+
+function openDialog(html){
+$("dialog").innerHTML=html;
+$("overlay").classList.remove("hidden");
+}
+
+function closeDialog(){
+$("overlay").classList.add("hidden");
+}
+
+document.addEventListener("keydown",e=>{
+if(e.key==="Escape")closeDialog();
+});
+
+$("overlay").addEventListener("click",e=>{
+if(e.target===$("overlay"))closeDialog();
+});
+
+function modal(title,fields,handler){
+openDialog(`
+<div class="between">
+<h2>${title}</h2>
+${button("✕","closeDialog()","ghost small")}
+</div>
+<form id="recordForm">
+<div class="grid g2">${fields}</div>
+<div class="row">
+<button type="submit" class="btn">Save changes</button>
+<button type="button" class="btn ghost"
+onclick="closeDialog()">Cancel</button>
+</div>
+</form>`);
+
+$("recordForm").onsubmit=e=>{
+e.preventDefault();
+let values=Object.fromEntries(new FormData(e.target));
+handler(values);
+save();
+closeDialog();
+render();
+toast("Saved successfully");
+};
+}
+
+function removeRecord(k,i){
+if(confirm("Delete this record?")){
+db[k].splice(i,1);
+save();
+render();
+toast("Record deleted");
+}
+}
+
+function updateRecord(k,i,v){
+if(db[k][i])Object.assign(db[k][i],v);
+else db[k].unshift(v);
+}
+
+function daily(){
+return db.daily[today()]??=[0,0,0,0,0,0];
+}
+
+function addGoal(i,n,refresh=true){
+let d=daily();
+d[i]=Math.max(0,d[i]+n);
+save();
+if(refresh)render();
+}
+
+function sentApps(){
+return db.applications.filter(a=>a.status!=="Saved");
+}
+
+function completedTopics(){
+return learning.reduce((sum,w,i)=>
+sum+w.slice(1).filter((x,j)=>db.progress[i+"_"+j]).length,0);
+}
+
+function totalTopics(){
+return learning.reduce((sum,w)=>sum+w.length-1,0);
+}
+
+function xp(){
+return sentApps().length*10+
+db.outreach.length*10+
+completedTopics()*25+
+db.coding.filter(x=>x.status==="Solved").length*20+
+db.projects.filter(x=>x.status==="Completed").length*200+
+questions.filter((q,i)=>db.answers[i]?.ready).length*10+
+db.applications.filter(a=>["Offer","Accepted"].includes(a.status)).length*500;
+}
+
+function streak(){
+let count=0;
+let start=(db.daily[today()]||[]).some(x=>x>0)?0:1;
+for(let i=start;i<3650;i++){
+let d=db.daily[today(-i)];
+if(!d||!d.some(x=>x>0))break;
+count++;
+}
+return count;
+}
+
+function tasks(){
+let list=[];
+db.applications.forEach((a,i)=>{
+if(a.status==="Saved"&&a.deadline){
+list.push({date:a.deadline,title:a.company,
+type:"Application deadline",action:`editApplication(${i})`});
+}
+if(a.interview&&["Interview","HR Round"].includes(a.status)){
+list.push({date:a.interview,title:a.company,
+type:"Interview",action:`editApplication(${i})`});
+}
+if(a.follow&&["Applied","Interview","Assessment","HR Round"].includes(a.status)){
+list.push({date:a.follow,title:a.company,
+type:"Follow-up",action:`editApplication(${i})`});
+}
+});
+
+db.contacts.forEach((c,i)=>{
+if(c.follow&&c.status!=="Closed"){
+list.push({date:c.follow,title:c.name+" · "+c.company,
+type:"Recruiter follow-up",action:`editContact(${i})`});
+}
+});
+
+return list.sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+function taskList(t){
+return t.length?t.map(x=>`
+<div class="item between">
+<div><strong>${esc(x.title)}</strong><br>
+<small>${esc(x.type)}</small></div>
+${button(fmt(x.date),x.action,x.date<today()?"red small":"ghost small")}
+</div>`).join(""):empty("No upcoming reminders.");
+}
+
+function go(p){
+current=p;
+$("sidebar").classList.remove("open");
+$("shade").classList.remove("open");
+render();
+window.scrollTo(0,0);
+}
+
+function render(){
+applyTheme();
+
+$("navigation").innerHTML=navigation.map(n=>
+n.length===1?`<div class="navtitle">${n[0]}</div>`:
+`<button class="nav ${n[0]===current?"active":""}"
+onclick="go('${n[0]}')"><i>${n[1]}</i>${n[2]}</button>`
+).join("");
+
+$("level").innerHTML=`
+<div class="level">
+<div class="between">
+<strong>Level ${Math.floor(xp()/500)+1}</strong>
+<span class="badge">${xp()} XP</span>
+</div>
+${bar((xp()%500)/5)}
+<small>${500-xp()%500} XP to next level</small>
+</div>`;
+
+$("date").textContent=new Date().toLocaleDateString("en-IN",{
+weekday:"short",day:"numeric",month:"long",year:"numeric"
+});
+
+$("avatar").textContent=(db.profile.name||"J")[0].toUpperCase();
+
+$("bell").textContent="🔔 "+tasks().filter(t=>t.date<=today()).length;
+
+$("title").textContent=navigation.find(n=>n[0]===current)?.[2]||"Dashboard";
+
+const pages={
+dashboard,discover,applications,reminders,email,network,
+contacts,roadmap,coding,projects,resume,interview,
+analytics,achievements,profile,settings
+};
+
+$("app").innerHTML=pages[current]();
+
+if(current==="applications")filterApps();
+if(current==="discover")searchJobs();
+if(current==="email"||current==="network")generateMessage();
+}
+
+function dashboard(){
+let d=daily();
+let h=new Date().getHours();
+let greeting=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
+let apps=sentApps();
+let interviews=apps.filter(a=>["Interview","HR Round"].includes(a.status)).length;
+let offers=apps.filter(a=>["Offer","Accepted"].includes(a.status)).length;
+let done=Math.round(db.goals.reduce((s,g,i)=>
+s+Math.min(1,d[i]/g),0)/db.goals.length*100);
+
+return `
+<div class="hero">
+<div class="hero-label">YOUR PERSONAL CAREER WORKSPACE</div>
+<h1>${greeting}, ${esc(db.profile.name||"Jassy")} 👋</h1>
+<p>Every application, every skill and every small step brings you closer to your first internship.</p>
+<div class="row">
+${button("＋ Add application","editApplication()")}
+${button("Explore internships ↗","go('discover')","ghost")}
+</div>
+</div>
+
+<div class="grid g4">
+${stat("Applications",apps.length,"↗","Total submitted")}
+${stat("Interviews",interviews,"◷","Currently scheduled stage")}
+${stat("Offers",offers,"★","Your achievements")}
+${stat("Active streak",streak()+" days","♨","Keep showing up")}
+</div>
+
+<div class="grid split">
+<div class="card">
+<div class="between">
+<h2>Today's missions</h2>
+<span class="badge success">${done}% completed</span>
+</div>
+
+${goalNames.map((g,i)=>`
+<div class="item">
+<div class="between">
+<strong>${g}</strong>
+<div class="row">
+${button("−",`addGoal(${i},-${i===3?15:1})`,"ghost small")}
+<span>${d[i]} / ${db.goals[i]}</span>
+${button("+",`addGoal(${i},${i===3?15:1})`,"ghost small")}
+</div>
+</div>
+${bar(progress(d[i],db.goals[i]))}
+</div>`).join("")}
+
+${button("Edit goals","go('settings')","ghost small")}
+</div>
+
+<div class="card">
+<div class="between">
+<h2>Coming up</h2>
+${button("View all","go('reminders')","ghost small")}
+</div>
+${taskList(tasks().slice(0,5))}
+
+<div class="spacer"></div>
+<h2>Your learning journey</h2>
+<div class="between">
+<span>Roadmap</span>
+<strong>${progress(completedTopics(),totalTopics())}%</strong>
+</div>
+${bar(progress(completedTopics(),totalTopics()))}
+<small>${completedTopics()} of ${totalTopics()} topics completed</small>
+<div class="spacer"></div>
+${button("Continue learning","go('roadmap')","ghost")}
+</div>
+</div>
+
+<div class="grid split">
+<div class="card">
+<div class="between">
+<h2>Recent applications</h2>
+${button("See all","go('applications')","ghost small")}
+</div>
+${db.applications.slice(0,6).map((a,i)=>`
+<div class="item between">
+<div>
+<strong>${esc(a.company)}</strong><br>
+<small>${esc(a.role)}</small>
+</div>
+<div class="row">
+${badge(a.status)}
+${button("Edit",`editApplication(${i})`,"ghost small")}
+</div>
+</div>`).join("")||empty("Your first application starts here.")}
+</div>
+
+<div class="card">
+<h2>Quick actions</h2>
+${[
+["Write a cold email","email"],
+["Request a referral","network"],
+["Build your resume","resume"],
+["Practice coding","coding"],
+["Prepare for interviews","interview"],
+["Track a project","projects"]
+].map(x=>`
+<div class="item between">
+<strong>${x[0]}</strong>
+${button("→",`go('${x[1]}')`,"ghost small")}
+</div>`).join("")}
+</div>
+</div>`;
+}
+
+function discover(){
+return heading("Find internships",
+"Explore opportunities across job platforms and company career pages.")+
+`
+<div class="card">
+<div class="grid g3">
+<label class="field">Target role
+<input id="jobRole" value="${esc(db.profile.role)}">
+</label>
+<label class="field">Location
+<input id="jobLocation" value="${esc(db.profile.location)}">
+</label>
+<label class="field">Preference
+<select id="jobMode">
+<option>Any</option>
+<option>Remote</option>
+<option>Work from home</option>
+<option>Paid</option>
+<option>Part time</option>
+<option>No experience</option>
+<option>Fresher</option>
+</select>
+</label>
+</div>
+${button("Search opportunities","searchJobs()")}
+</div>
+
+<div class="spacer"></div>
+<div class="grid g3" id="jobSites"></div>
+
+<div class="card">
+<h2>Direct company applications</h2>
+<p class="muted">Check official career pages for student opportunities.</p>
+<div class="row">
+${[
+["Google","https://www.google.com/about/careers/"],
+["Microsoft","https://careers.microsoft.com/"],
+["Amazon","https://www.amazon.jobs/"],
+["Apple","https://jobs.apple.com/"],
+["Adobe","https://careers.adobe.com/"],
+["NVIDIA","https://www.nvidia.com/en-us/about-nvidia/careers/"],
+["IBM","https://www.ibm.com/careers"],
+["Oracle","https://www.oracle.com/careers/"],
+["Intel","https://jobs.intel.com/"],
+["Accenture","https://www.accenture.com/in-en/careers"],
+["Deloitte","https://www.deloitte.com/global/en/careers.html"],
+["TCS","https://www.tcs.com/careers"],
+["Infosys","https://www.infosys.com/careers/"],
+["Wipro","https://careers.wipro.com/"],
+["Capgemini","https://www.capgemini.com/careers/"],
+["Cognizant","https://careers.cognizant.com/"],
+["Atlassian","https://www.atlassian.com/company/careers"],
+["Salesforce","https://careers.salesforce.com/"],
+["Walmart","https://careers.walmart.com/"],
+["Flipkart","https://www.flipkartcareers.com/"],
+["Razorpay","https://razorpay.com/jobs/"],
+["PhonePe","https://www.phonepe.com/careers/"],
+["Zoho","https://www.zoho.com/careers/"]
+].map(x=>link(x[1],x[0])).join("")}
+</div>
+</div>
+
+<div class="spacer"></div>
+<div class="card">
+<h2>Internship safety checklist</h2>
+${[
+"No registration or security deposit is required.",
+"The company has a verifiable official website.",
+"The recruiter uses a credible professional address.",
+"The company is not requesting passwords or OTPs.",
+"The role and compensation appear realistic.",
+"The employer provides written internship terms."
+].map(x=>`
+<label class="check item">
+<input type="checkbox">${x}
+</label>`).join("")}
+<small>This checklist cannot guarantee that an opportunity is legitimate.</small>
+</div>`;
+}
+
+function searchJobs(){
+let r=$("jobRole").value.trim();
+let l=$("jobLocation").value.trim();
+let m=$("jobMode").value;
+let e=encodeURIComponent;
+let q=r+" internship "+(m==="Any"?"":m)+" "+l;
+let google=x=>"https://www.google.com/search?q="+e(x);
+
+let sites=[
+["LinkedIn","Professional networking and jobs",
+"https://www.linkedin.com/jobs/search/?keywords="+e(r+" internship "+(m==="Any"?"":m))+"&location="+e(l)+"&f_JT=I"],
+["Internshala","Student-focused opportunities",
+google("site:internshala.com/internship "+q)],
+["Indeed","Internships and entry-level roles",
+"https://in.indeed.com/jobs?q="+e(q)+"&l="+e(l)],
+["Unstop","Internships and competitions",
+google("site:unstop.com/internships "+q)],
+["Wellfound","Startup roles",
+google("site:wellfound.com/jobs "+q)],
+["Naukri","Fresher opportunities",
+google("site:naukri.com "+q)],
+["AICTE","Student internship portal",
+google("site:internship.aicte-india.org "+q)],
+["Foundit","Professional job listings",
+google("site:foundit.in "+q)],
+["Y Combinator","Startup jobs",
+google("site:ycombinator.com/companies "+q)],
+["Greenhouse","Employer application pages",
+google("site:job-boards.greenhouse.io "+q)],
+["Lever","Company-hosted openings",
+google("site:jobs.lever.co "+q)],
+["Google Search","Search across websites",
+google(q+" apply")],
+["Cutshort","Technology startups",
+google("site:cutshort.io "+q)],
+["GitHub","Public internship resources",
+google("site:github.com "+q+" internships list")],
+["Remote opportunities","Remote internship searches",
+google(q+" remote apply")]
+];
+
+$("jobSites").innerHTML=sites.map(x=>`
+<div class="card">
+<div class="site">${x[0][0]}</div>
+<h2>${x[0]}</h2>
+<p class="muted">${x[1]}</p>
+${link(x[2],"Search openings","")}
+</div>`).join("");
+}
+
+function applications(){
+return heading("Application tracker",
+"Manage applications from discovery to offer.",
+button("＋ Add application","editApplication()"))+
+`
+<div class="card">
+<div class="grid g2">
+<input id="appQuery" placeholder="Search company, role or location..."
+oninput="filterApps()">
+<select id="appFilter" onchange="filterApps()">
+<option>All statuses</option>
+${statusList.map(s=>`<option>${s}</option>`).join("")}
+</select>
+</div>
+<div id="appTable"></div>
+<div class="spacer"></div>
+${button("Export CSV","exportCSV()","ghost")}
+</div>`;
+}
+
+function filterApps(){
+let q=$("appQuery").value.toLowerCase();
+let s=$("appFilter").value;
+let items=db.applications.map((a,i)=>({a,i})).filter(({a})=>
+[a.company,a.role,a.location,a.source].join(" ").toLowerCase().includes(q)
+&&(s==="All statuses"||a.status===s));
+
+$("appTable").innerHTML=items.length?`
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>Company / Role</th><th>Status</th><th>Stipend</th>
+<th>Source</th><th>Applied</th><th>Actions</th>
+</tr>
+</thead>
+<tbody>
+${items.map(({a,i})=>`
+<tr>
+<td><strong>${esc(a.company)}</strong><br>
+<small>${esc(a.role)}</small></td>
+<td>
+<select onchange="changeStatus(${i},this.value)">
+${statusList.map(s=>`
+<option ${s===a.status?"selected":""}>${s}</option>`).join("")}
+</select>
+</td>
+<td>${esc(a.stipend||"—")}</td>
+<td>${esc(a.source)}</td>
+<td>${fmt(a.date)}</td>
+<td>
+<div class="row">
+${link(a.url,"Open")}
+${button("Edit",`editApplication(${i})`,"ghost small")}
+${button("✕",`removeRecord('applications',${i})`,"red small")}
+</div>
+</td>
+</tr>`).join("")}
+</tbody>
+</table>
+</div>`:empty("No applications found. Add your first opportunity.");
+}
+
+function changeStatus(i,s){
+let a=db.applications[i];
+if(a.status==="Saved"&&s!=="Saved"&&!a.date){
+a.date=today();
+addGoal(0,1,false);
+}
+a.status=s;
+save();
+render();
+toast("Application updated");
+}
+
+function editApplication(i){
+let a=db.applications[i]||{};
+
+modal("Application details",
+field("company","Company name",a.company,"text",true)+
+field("role","Internship role",a.role||db.profile.role,"text",true)+
+select("status","Application status",statusList,a.status||"Saved")+
+field("stipend","Monthly stipend",a.stipend)+
+field("location","Location",a.location)+
+select("mode","Work mode",["Remote","Hybrid","On-site"],a.mode)+
+select("source","Application source",[
+"LinkedIn","Internshala","Indeed","Unstop","Wellfound","Company website",
+"Cold email","Referral","College","Other"],a.source)+
+field("url","Job application URL",a.url,"url")+
+field("date","Applied date",a.date,"date")+
+field("deadline","Application deadline",a.deadline,"date")+
+field("follow","Follow-up date",a.follow,"date")+
+field("interview","Interview date",a.interview,"date")+
+field("recruiter","Recruiter email",a.recruiter,"email")+
+field("duration","Internship duration",a.duration)+
+area("notes","Job description / feedback / notes",a.notes),
+
+v=>{
+if(v.status!=="Saved"&&!v.date)v.date=today();
+
+if(v.status!=="Saved"&&!a.date&&v.date===today()){
+addGoal(0,1,false);
+}
+
+updateRecord("applications",i,v);
+});
+}
+
+function reminders(){
+let t=tasks();
+
+return heading("Reminders","Keep track of deadlines and follow-ups.")+
+`
+<div class="grid g3">
+${stat("Overdue",t.filter(x=>x.date<today()).length,"!","Needs your attention")}
+${stat("Today",t.filter(x=>x.date===today()).length,"◷","Due today")}
+${stat("Next 7 days",
+t.filter(x=>x.date>today()&&x.date<=today(7)).length,"▦","Upcoming")}
+</div>
+<div class="card">
+<h2>Scheduled tasks</h2>
+
+${t.map((x,i)=>{
+let d=x.date.replaceAll("-","");
+let next=new Date(x.date+"T12:00:00Z");
+next.setUTCDate(next.getUTCDate()+1);
+let end=next.toISOString().slice(0,10).replaceAll("-","");
+let url="https://calendar.google.com/calendar/render?action=TEMPLATE&text="+
+encodeURIComponent(x.type+" — "+x.title)+"&dates="+d+"/"+end;
+
+return `<div class="item between">
+<div>
+<strong>${esc(x.title)}</strong><br>
+<small>${esc(x.type)} · ${fmt(x.date)}</small>
+</div>
+<div class="row">
+${link(url,"Add to calendar")}
+${button("Edit",x.action,"ghost small")}
+</div>
+</div>`;
+}).join("")||empty("Add application deadlines or recruiter follow-up dates.")}
+</div>
+<p class="muted" style="margin-top:14px">
+Dashboard reminders appear when you open JassyHire.
+Use Add to calendar for reminders outside the website.
+</p>`;
+}
+
+function contacts(){
+return heading("Recruiter directory",
+"Manage your professional contacts.",
+button("＋ Add recruiter","editContact()"))+
+`
+<div class="grid g3">
+${db.contacts.map((c,i)=>`
+<div class="card">
+<div class="between">
+<h2>${esc(c.name)}</h2>${badge(c.status)}
+</div>
+<p>${esc(c.company)} · ${esc(c.role)}</p>
+<p class="muted">${esc(c.email)}</p>
+<p>Follow-up: ${fmt(c.follow)}</p>
+<p class="note">${esc(c.notes)}</p>
+<div class="row">
+${button("Email",`contactEmail(${i})`,"green small")}
+${link(c.linkedin,"LinkedIn")}
+${button("Edit",`editContact(${i})`,"ghost small")}
+${button("Delete",`removeRecord('contacts',${i})`,"red small")}
+</div>
+</div>`).join("")||
+`<div class="card full">${empty("Your recruiter directory is empty.")}</div>`}
+</div>`;
+}
+
+function editContact(i){
+let c=db.contacts[i]||{};
+
+modal("Recruiter details",
+field("name","Recruiter name",c.name,"text",true)+
+field("company","Company",c.company)+
+field("role","Designation",c.role)+
+field("email","Professional email",c.email,"email")+
+field("linkedin","LinkedIn URL",c.linkedin,"url")+
+select("status","Status",[
+"Not contacted","Contacted","Replied","Follow-up","Closed"
+],c.status)+
+field("last","Last contacted",c.last,"date")+
+field("follow","Next follow-up",c.follow,"date")+
+area("notes","Professional notes",c.notes),
+
+v=>updateRecord("contacts",i,v));
+}
+
+function contactEmail(i){
+go("email");
+$("recipientList").value=i;
+fillRecipient();
+}
+
+function email(){
+return outreachPage(false);
+}
+
+function network(){
+return outreachPage(true);
+}
+
+function outreachPage(net){
+let templates=net?[
+"Connection request","Referral request","College alumni",
+"Recruiter introduction","Thank you"
+]:[
+"Cold application","HR inquiry","Startup founder",
+"Follow-up","Interview thank you","Research internship"
+];
+
+return heading(net?"LinkedIn & Referrals":"Cold Email Studio",
+"Generate personalized messages using your saved profile.")+
+`
+<div class="grid g2">
+
+<div class="card">
+<h2>Message details</h2>
+<div class="grid g2">
+
+<label class="field full">Saved recruiter
+<select id="recipientList" onchange="fillRecipient()">
+<option value="">Enter manually</option>
+${db.contacts.map((c,i)=>`
+<option value="${i}">${esc(c.name)} — ${esc(c.company)}</option>`).join("")}
+</select>
+</label>
+
+<label class="field full">Message template
+<select id="template" onchange="generateMessage()">
+${templates.map(x=>`<option>${x}</option>`).join("")}
+</select>
+</label>
+
+<label class="field">Recipient name
+<input id="recipient" placeholder="Recruiter name">
+</label>
+
+<label class="field">Company
+<input id="company" placeholder="Company name">
+</label>
+
+<label class="field full">Recipient email
+<input type="email" id="targetEmail" placeholder="Professional email">
+</label>
+
+<label class="field full">Target role
+<input id="targetRole" value="${esc(db.profile.role)}">
+</label>
+
+<label class="field full">Job posting URL
+<input type="url" id="jobURL">
+</label>
+
+<label class="field full">Personalized detail
+<textarea id="detail"
+placeholder="Mention a project or specific reason you like this company."></textarea>
+</label>
+</div>
+
+${button("Generate message","generateMessage()")}
+</div>
+
+<div class="card">
+<h2>Message preview</h2>
+<label class="field">Subject
+<input id="subject">
+</label>
+<div class="spacer"></div>
+
+<label class="field">Editable message
+<textarea id="message" style="height:340px"
+oninput="countChars()"></textarea>
+</label>
+
+<small id="characters"></small>
+<div class="spacer"></div>
+
+<div class="row">
+${button("Copy message","copyMessage()","ghost")}
+${net?link("https://www.linkedin.com/messaging/","Open LinkedIn",""):
+button("Open Gmail","gmail()")}
+</div>
+
+<div class="spacer"></div>
+${button("✓ Log as sent",`logMessage(${net})`,"green")}
+
+<p class="muted" style="margin-top:15px">
+Review your message, attach your resume if necessary,
+and send it yourself before logging it.
+</p>
+</div>
+</div>
+
+<div class="card">
+<h2>Outreach history</h2>
+${db.outreach.map((o,i)=>`
+<div class="item between">
+<div>
+<strong>${esc(o.name)} · ${esc(o.company)}</strong><br>
+<small>${esc(o.template)} · ${fmt(o.date)}</small>
+</div>
+<div class="row">
+${button("View",`viewMessage(${i})`,"ghost small")}
+${button("Delete",`removeRecord('outreach',${i})`,"red small")}
+</div>
+</div>`).join("")||empty("No outreach recorded yet.")}
+</div>`;
+}
+
+function fillRecipient(){
+let i=$("recipientList").value;
+if(i!==""){
+let c=db.contacts[Number(i)];
+$("recipient").value=c.name;
+$("company").value=c.company;
+$("targetEmail").value=c.email||"";
+}
+generateMessage();
+}
+
+function generateMessage(){
+let p=db.profile;
+let n=$("recipient").value.trim()||"Hiring Team";
+let c=$("company").value.trim()||"[Company]";
+let role=$("targetRole").value.trim()||"[Role]";
+let t=$("template").value;
+let detail=$("detail").value.trim();
+let job=$("jobURL").value.trim();
+
+let intro=p.intro||`I am ${p.name}, a ${p.year} ${p.degree} student.`;
+
+let skills=p.skills?"My current skills include "+p.skills+".":"";
+
+let links=[
+p.resume&&"Resume: "+p.resume,
+p.github&&"GitHub: "+p.github,
+p.linkedin&&"LinkedIn: "+p.linkedin,
+p.portfolio&&"Portfolio: "+p.portfolio
+].filter(Boolean).join("\n");
+
+let sign="Best regards,\n"+p.name+"\n"+
+[p.email,p.phone].filter(Boolean).join(" | ");
+
+let subject=role+" opportunity | "+p.name;
+
+let join=(...a)=>a.filter(Boolean).join("\n\n");
+let body="";
+
+switch(t){
+case "Cold application":
+body=join("Dear "+n+",",intro,
+`I am writing to express my interest in the ${role} position at ${c}.`,
+detail,skills,
+"Would you be open to reviewing my profile for a suitable internship opportunity?",
+job,links,"Thank you for your time and consideration.",sign);
+break;
+
+case "HR inquiry":
+body=join("Dear "+n+",",intro,
+`Could you please let me know whether ${c} is currently accepting applications for ${role} positions?`,
+detail,skills,
+"I would appreciate any guidance on the application process.",
+links,sign);
+break;
+
+case "Startup founder":
+body=join("Hi "+n+",",intro,
+`I am interested in contributing to ${c} as a ${role}.`,
+detail,skills,
+"Would you be open to a short conversation about opportunities on your team?",
+links,sign);
+break;
+
+case "Follow-up":
+subject="Following up — "+role;
+body=join("Hi "+n+",",
+`I wanted to follow up on my earlier message regarding the ${role} opportunity at ${c}.`,
+detail,
+"I remain interested and would appreciate any update when convenient.",
+"Thank you for your time.",sign);
+break;
+
+case "Interview thank you":
+subject="Thank you for the interview";
+body=join("Dear "+n+",",
+`Thank you for discussing the ${role} opportunity at ${c} with me.`,
+detail,
+"I appreciate your time and look forward to hearing about the next steps.",
+sign);
+break;
+
+case "Research internship":
+subject="Research internship inquiry";
+body=join("Dear "+n+",",intro,
+"I am interested in exploring a research internship under your guidance.",
+detail,skills,
+"Would you be accepting student interns for an upcoming research project?",
+links,sign);
+break;
+
+case "Connection request":
+body=`Hi ${n}, I'm ${p.name}, a ${p.year} CSE student interested in ${role} opportunities at ${c}. ${detail} I would be glad to connect and learn from your experience.`;
+break;
+
+case "Referral request":
+body=join("Hi "+n+",",intro,
+`I came across the ${role} opportunity at ${c}.`,
+job,detail,skills,
+"If you feel my background is suitable, would you be comfortable referring me? No worries if not.",
+links,"Thank you for considering my request.");
+break;
+
+case "College alumni":
+body=join("Hi "+n+",",intro,
+`I would love to learn about your experience at ${c}.`,
+detail,
+"Could you share any advice for a student preparing for internships?",
+"Thank you!");
+break;
+
+case "Recruiter introduction":
+body=join("Hello "+n+",",intro,
+`I am exploring ${role} opportunities at ${c}.`,
+skills,detail,
+"Could you please guide me toward the appropriate application process?",
+links);
+break;
+
+default:
+body=join("Hi "+n+",",
+"Thank you for taking the time to help with my internship search.",
+detail,"I really appreciate your guidance.",p.name);
+}
+
+$("subject").value=subject;
+$("message").value=body;
+countChars();
+}
+
+function countChars(){
+$("characters").textContent=$("message").value.length+" characters";
+}
+
+async function copyMessage(){
+try{
+await navigator.clipboard.writeText($("message").value);
+toast("Message copied");
+}catch{
+$("message").select();
+toast("Press Command+C to copy the selected text");
+}
+}
+
+function gmail(){
+let e=$("targetEmail");
+
+if(!e.value||!e.checkValidity()){
+toast("Enter a valid recipient email");
+return;
+}
+
+let url="https://mail.google.com/mail/?view=cm&fs=1&to="+
+encodeURIComponent(e.value)+"&su="+
+encodeURIComponent($("subject").value)+"&body="+
+encodeURIComponent($("message").value);
+
+window.open(url,"_blank","noopener");
+}
+
+function logMessage(net){
+let n=$("recipient").value.trim();
+let c=$("company").value.trim();
+
+if(!n&&!c){
+toast("Enter the recipient or company first");
+return;
+}
+
+let duplicate=db.outreach.some(o=>
+o.name===n&&o.company===c&&o.date===today());
+
+if(duplicate&&!confirm("You already contacted this person today. Log another message?")){
+return;
+}
+
+db.outreach.unshift({
+name:n,company:c,
+template:$("template").value,
+body:$("message").value,
+subject:$("subject").value,
+date:today(),
+channel:net?"LinkedIn":"Email"
+});
+
+let i=$("recipientList").value;
+if(i!==""){
+let contact=db.contacts[Number(i)];
+contact.last=today();
+contact.follow=today(7);
+contact.status="Contacted";
+}
+
+addGoal(net?2:1,1,false);
+save();
+render();
+toast("Outreach logged");
+}
+
+function viewMessage(i){
+let o=db.outreach[i];
+openDialog(`
+<h2>${esc(o.subject)}</h2>
+<p class="note">${esc(o.body)}</p>
+${button("Close","closeDialog()")}
+`);
+}
+
+function roadmap(){
+return heading("Learning roadmap",
+"Your eight-week journey from beginner to internship preparation.")+
+`
+<div class="card">
+<div class="between">
+<h2>Overall progress</h2>
+<span class="badge">${completedTopics()} / ${totalTopics()} topics</span>
+</div>
+${bar(progress(completedTopics(),totalTopics()))}
+<strong>${progress(completedTopics(),totalTopics())}% complete</strong>
+</div>
+
+<div class="spacer"></div>
+
+<div class="grid g2">
+${learning.map((week,i)=>{
+let done=week.slice(1).filter((x,j)=>db.progress[i+"_"+j]).length;
+return `
+<div class="card">
+<h2>${week[0]}</h2>
+${bar(progress(done,week.length-1))}
+<small>${done} of ${week.length-1} complete</small>
+${week.slice(1).map((topic,j)=>`
+<label class="check item">
+<input type="checkbox"
+${db.progress[i+"_"+j]?"checked":""}
+onchange="toggleTopic('${i}_${j}',this.checked)">
+${topic}
+</label>`).join("")}
+</div>`;
+}).join("")}
+</div>
+
+<div class="card">
+<h2>Free learning resources</h2>
+<div class="row">
+${[
+["Harvard CS50","https://cs50.harvard.edu/x/"],
+["freeCodeCamp","https://www.freecodecamp.org/"],
+["Python","https://docs.python.org/3/tutorial/"],
+["SQLBolt","https://sqlbolt.com/"],
+["MDN","https://developer.mozilla.org/"],
+["GitHub Skills","https://skills.github.com/"],
+["Kaggle Learn","https://www.kaggle.com/learn"],
+["Microsoft Learn","https://learn.microsoft.com/training/"],
+["LeetCode","https://leetcode.com/"],
+["HackerRank","https://www.hackerrank.com/"]
+].map(x=>link(x[1],x[0])).join("")}
+</div>
+</div>`;
+}
+
+function toggleTopic(k,v){
+db.progress[k]=v;
+save();
+render();
+if(v)toast("Topic completed! +25 XP");
+}
+
+function coding(){
+let solved=db.coding.filter(x=>x.status==="Solved");
+
+return heading("Coding practice",
+"Record your problem-solving journey.",
+button("＋ Add problem","editProblem()"))+
+`
+<div class="grid g4">
+${stat("Total solved",solved.length,"⌘","Completed problems")}
+${["Easy","Medium","Hard"].map(x=>
+stat(x,solved.filter(p=>p.difficulty===x).length,"◇","Solved")).join("")}
+</div>
+
+<div class="card">
+<h2>Practice platforms</h2>
+<div class="row">
+${link("https://leetcode.com/problemset/","LeetCode")}
+${link("https://www.hackerrank.com/","HackerRank")}
+${link("https://www.geeksforgeeks.org/","GeeksforGeeks")}
+${link("https://www.codechef.com/","CodeChef")}
+${link("https://codeforces.com/","Codeforces")}
+</div>
+</div>
+
+<div class="spacer"></div>
+
+<div class="card">
+<h2>Your problems</h2>
+${db.coding.map((p,i)=>`
+<div class="item between">
+<div>
+<strong>${esc(p.name)}</strong><br>
+<small>${esc(p.topic)} · ${esc(p.difficulty)}</small>
+<p class="note">${esc(p.notes)}</p>
+</div>
+<div class="row">
+${badge(p.status)}
+${link(p.url,"Open")}
+${button("Edit",`editProblem(${i})`,"ghost small")}
+${button("Delete",`removeRecord('coding',${i})`,"red small")}
+</div>
+</div>`).join("")||empty("Start with an easy programming problem.")}
+</div>`;
+}
+
+function editProblem(i){
+let p=db.coding[i]||{};
+
+modal("Coding problem",
+field("name","Problem name",p.name,"text",true)+
+select("difficulty","Difficulty",["Easy","Medium","Hard"],p.difficulty)+
+select("topic","Topic",[
+"Basics","Arrays","Strings","Searching","Sorting","Linked lists",
+"Stacks","Queues","Trees","Recursion","Graphs","Dynamic programming"
+],p.topic)+
+select("status","Status",["Not started","Attempting","Solved","Revision"],p.status)+
+field("url","Problem URL",p.url,"url")+
+field("revision","Revision date",p.revision,"date")+
+area("notes","Solution notes",p.notes),
+
+v=>{
+if(p.status!=="Solved"&&v.status==="Solved"&&!p.counted){
+addGoal(4,1,false);
+v.counted=true;
+}
+updateRecord("coding",i,v);
+});
+}
+
+function projects(){
+return heading("Project manager",
+"Build genuine projects you can demonstrate.",
+button("＋ Add project","editProject()"))+
+`
+<div class="grid g3">
+${db.projects.map((p,i)=>`
+<div class="card">
+${badge(p.status)}
+<div class="spacer"></div>
+<h2>${esc(p.name)}</h2>
+<p class="muted">${esc(p.tech)}</p>
+${bar(p.progress)}
+<small>${Number(p.progress)||0}% complete</small>
+<p class="note">${esc(p.notes)}</p>
+<div class="row">
+${link(p.github,"GitHub")}
+${link(p.demo,"Live demo")}
+${button("Edit",`editProject(${i})`,"ghost small")}
+${button("Delete",`removeRecord('projects',${i})`,"red small")}
+</div>
+</div>`).join("")||
+`<div class="card full">${empty("Start your first portfolio project.")}</div>`}
+</div>
+
+<div class="card">
+<h2>Beginner project ideas</h2>
+${[
+"Personal portfolio website",
+"Expense tracker",
+"Student performance dashboard",
+"Library management system",
+"Weather application",
+"Task management app",
+"Quiz application",
+"College event management system",
+"Sales analysis dashboard",
+"Personal internship tracker"
+].map(x=>`
+<div class="item between">
+<strong>${x}</strong>
+${button("Add to plan",`addIdea('${x}')`,"ghost small")}
+</div>`).join("")}
+</div>`;
+}
+
+function addIdea(n){
+if(db.projects.some(p=>p.name===n)){
+toast("Project already added");
+return;
+}
+db.projects.unshift({name:n,status:"Planned",progress:0});
+save();
+render();
+}
+
+function editProject(i){
+let p=db.projects[i]||{};
+
+modal("Project details",
+field("name","Project name",p.name,"text",true)+
+field("tech","Technologies",p.tech)+
+select("status","Status",["Planned","In progress","Completed"],p.status)+
+field("progress","Progress (0–100)",p.progress||0,"number")+
+field("github","GitHub URL",p.github,"url")+
+field("demo","Live demo",p.demo,"url")+
+area("notes","Description and features",p.notes),
+
+v=>{
+v.progress=v.status==="Completed"?100:
+Math.max(0,Math.min(100,Number(v.progress)||0));
+updateRecord("projects",i,v);
+});
+}
+
+function resume(){
+let r=db.resume;
+let p=db.profile;
+
+return heading("Resume builder",
+"Create an honest, simple and readable resume.",
+button("Print / Save PDF","window.print()"))+
+`
+<div class="grid g2">
+
+<form class="card" onsubmit="saveResume(event)">
+<h2>Resume details</h2>
+<p class="muted">Contact information comes from My Profile.</p>
+
+<div class="grid g2">
+${area("objective","Career objective",r.objective||p.intro)}
+${area("education","Education",r.education||
+[p.degree,p.college,p.year].filter(Boolean).join("\n"))}
+${area("skills","Technical skills",r.skills||p.skills)}
+${area("projects","Projects",r.projects||
+db.projects.filter(x=>x.status==="Completed").map(x=>
+x.name+" — "+(x.notes||"")).join("\n\n"))}
+${area("experience","Experience",r.experience)}
+${area("certifications","Certifications",r.certifications)}
+${area("achievements","Achievements",r.achievements)}
+</div>
+
+<button type="submit" class="btn">Save and update preview</button>
+</form>
+
+<div class="card">
+<h2>Resume preview</h2>
+<div class="resumePaper" id="paper">
+<h1>${esc(p.name)}</h1>
+<p>${esc([p.email,p.phone].filter(Boolean).join(" | "))}</p>
+<p>${esc([p.github,p.linkedin,p.portfolio].filter(Boolean).join("\n"))}</p>
+
+${[
+["Career Objective",r.objective||p.intro],
+["Education",r.education||[p.degree,p.college,p.year].filter(Boolean).join("\n")],
+["Technical Skills",r.skills||p.skills],
+["Projects",r.projects],
+["Experience",r.experience],
+["Certifications",r.certifications],
+["Achievements",r.achievements]
+].filter(x=>x[1]).map(x=>`
+<h2>${x[0]}</h2>
+<p>${esc(x[1])}</p>`).join("")}
+</div>
+</div>
+</div>
+
+<div class="card">
+<h2>Job description keyword comparison</h2>
+<p class="muted">
+Compare selected technical keywords against your saved resume.
+This is not an employer ATS score.
+</p>
+<textarea id="jobDescription"
+placeholder="Paste a job description here..."></textarea>
+<div class="spacer"></div>
+${button("Compare keywords","compareResume()")}
+<div id="comparison"></div>
+</div>`;
+}
+
+function saveResume(e){
+e.preventDefault();
+db.resume=Object.fromEntries(new FormData(e.target));
+save();
+render();
+toast("Resume updated");
+}
+
+function compareResume(){
+let desc=$("jobDescription").value.toLowerCase();
+let text=$("paper").innerText.toLowerCase();
+
+let keywords=[
+"python","java","javascript","typescript","html","css","react",
+"node.js","sql","mysql","mongodb","excel","power bi","tableau",
+"git","github","aws","azure","docker","linux","pandas","numpy",
+"machine learning","data analysis","communication","teamwork",
+"problem solving","api","testing","figma","django","flask"
+];
+
+let contains=(t,k)=>{
+let escaped=k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+return new RegExp("(^|[^a-z0-9])"+escaped+"([^a-z0-9]|$)","i").test(t);
+};
+
+let found=keywords.filter(k=>contains(desc,k));
+let matched=found.filter(k=>contains(text,k));
+let missing=found.filter(k=>!contains(text,k));
+
+$("comparison").innerHTML=found.length?`
+<div class="spacer"></div>
+<h2>${progress(matched.length,found.length)}% tracked keyword overlap</h2>
+${bar(progress(matched.length,found.length))}
+<p><strong>Matched:</strong> ${matched.join(", ")||"None"}</p>
+<p><strong>Not mentioned:</strong> ${missing.join(", ")||"None"}</p>
+<small>Only add skills and experience you genuinely possess.</small>`:
+empty("No tracked technical keywords found.");
+}
+
+function interview(){
+let ready=questions.filter((q,i)=>db.answers[i]?.ready).length;
+
+return heading("Interview preparation",
+"Practice technical and HR questions.",
+button("Random question","randomQuestion()"))+
+`
+<div class="card">
+<div class="between">
+<h2>Preparation progress</h2>
+${badge(ready+" / "+questions.length+" ready")}
+</div>
+${bar(progress(ready,questions.length))}
+</div>
+<div class="spacer"></div>
+
+<div class="card">
+<label class="field">Filter questions
+<select onchange="filterQuestions(this.value)">
+<option>All</option>
+${[...new Set(questions.map(q=>q[0]))].map(x=>
+`<option>${x}</option>`).join("")}
+</select>
+</label>
+<div class="spacer"></div>
+
+${questions.map((q,i)=>`
+<div class="item question" data-category="${q[0]}">
+<div class="between">
+<strong>${i+1}. ${q[1]}</strong>
+${badge(db.answers[i]?.ready?"Ready":q[0])}
+</div>
+
+<details>
+<summary>View explanation</summary>
+<p>${q[2]}</p>
+<p class="note">${esc(db.answers[i]?.notes||"")}</p>
+</details>
+
+<div class="row">
+${button("Practice / Notes",`practice(${i})`,"ghost small")}
+</div>
+</div>`).join("")}
+</div>`;
+}
+
+function filterQuestions(v){
+document.querySelectorAll(".question").forEach(el=>{
+el.hidden=v!=="All"&&el.dataset.category!==v;
+});
+}
+
+function randomQuestion(){
+practice(Math.floor(Math.random()*questions.length));
+}
+
+function practice(i){
+let a=db.answers[i]||{};
+
+modal(questions[i][1],
+`<details class="full">
+<summary>Show explanation</summary>
+<p>${questions[i][2]}</p>
+</details>`+
+area("notes","Your answer / practice notes",a.notes)+
+select("status","Confidence",["Learning","Practicing","Ready"],
+a.ready?"Ready":a.status),
+
+v=>{
+let practiceDay=a.lastPractice;
+
+if(practiceDay!==today()){
+addGoal(5,1,false);
+}
+
+db.answers[i]={
+notes:v.notes,status:v.status,
+ready:v.status==="Ready",lastPractice:today()
+};
+});
+}
+
+function analytics(){
+let apps=sentApps();
+let offers=apps.filter(a=>["Offer","Accepted"].includes(a.status)).length;
+let interviews=apps.filter(a=>["Interview","HR Round","Offer","Accepted"].includes(a.status)).length;
+let days=Object.values(db.daily);
+let minutes=days.reduce((s,d)=>s+(Number(d[3])||0),0);
+
+return heading("Analytics","Measure your consistency and application progress.")+
+`
+<div class="grid g4">
+${stat("Offer rate",progress(offers,apps.length)+"%","★","Offers / submitted")}
+${stat("Interview or later",progress(interviews,apps.length)+"%","↗","Current stage estimate")}
+${stat("Outreach",db.outreach.length,"✉","Messages logged")}
+${stat("Learning",(minutes/60).toFixed(1)+" h","◇","Recorded study time")}
+</div>
+
+<div class="grid g2">
+<div class="card">
+<h2>Application pipeline</h2>
+${statusList.map(s=>{
+let n=db.applications.filter(a=>a.status===s).length;
+return `
+<div class="item">
+<div class="between"><span>${s}</span><strong>${n}</strong></div>
+${bar(progress(n,db.applications.length))}
+</div>`;
+}).join("")}
+</div>
+
+<div class="card">
+<h2>Application sources</h2>
+${[...new Set(apps.map(a=>a.source))].map(s=>{
+let n=apps.filter(a=>a.source===s).length;
+return `
+<div class="item">
+<div class="between"><span>${esc(s)}</span><strong>${n}</strong></div>
+${bar(progress(n,apps.length))}
+</div>`;
+}).join("")||empty("Add applications to see source analytics.")}
+
+<div class="spacer"></div>
+<h2>Preparation</h2>
+<p>Learning roadmap</p>
+${bar(progress(completedTopics(),totalTopics()))}
+<p>Interview readiness</p>
+${bar(progress(questions.filter((q,i)=>db.answers[i]?.ready).length,
+questions.length))}
+<p>Completed projects</p>
+${bar(progress(db.projects.filter(x=>x.status==="Completed").length,
+db.projects.length))}
+</div>
+</div>
+
+<div class="card">
+<h2>Last seven days</h2>
+<div class="tablewrap">
+<table>
+<thead>
+<tr>
+<th>Date</th>
+${goalNames.map(g=>`<th>${g}</th>`).join("")}
+</tr>
+</thead>
+<tbody>
+${Array.from({length:7},(_,i)=>{
+let date=today(i-6);
+let values=db.daily[date]||[0,0,0,0,0,0];
+return `<tr><td>${fmt(date)}</td>
+${values.map(v=>`<td>${Number(v)}</td>`).join("")}</tr>`;
+}).join("")}
+</tbody>
+</table>
+</div>
+</div>`;
+}
+
+function achievements(){
+let awards=[
+["🌱","First step","Submit your first application",sentApps().length>=1],
+["🎯","Job hunter","Submit 10 applications",sentApps().length>=10],
+["🚀","Opportunity seeker","Submit 50 applications",sentApps().length>=50],
+["📧","Network builder","Log 10 personalized messages",db.outreach.length>=10],
+["📚","Learner","Complete 10 learning topics",completedTopics()>=10],
+["💻","Developer","Complete a project",db.projects.some(p=>p.status==="Completed")],
+["🔥","Consistency","Maintain a 7-day activity streak",streak()>=7],
+["🧠","Problem solver","Solve 25 coding problems",
+db.coding.filter(p=>p.status==="Solved").length>=25],
+["🎤","Interview ready","Prepare 15 interview questions",
+questions.filter((q,i)=>db.answers[i]?.ready).length>=15],
+["🏆","Mission accomplished","Receive an internship offer",
+db.applications.some(a=>["Offer","Accepted"].includes(a.status))]
+];
+
+return heading("Achievements","Celebrate your progress.")+
+`
+<div class="hero">
+<div class="hero-label">YOUR CURRENT LEVEL</div>
+<h1>Level ${Math.floor(xp()/500)+1} · ${xp()} XP</h1>
+<p>${awards.filter(x=>x[3]).length} of ${awards.length} achievements unlocked</p>
+${bar((xp()%500)/5)}
+</div>
+
+<div class="grid g3">
+${awards.map(x=>`
+<div class="card" style="opacity:${x[3]?1:.6}">
+<div style="font-size:38px">${x[0]}</div>
+<h2>${x[1]}</h2>
+<p class="muted">${x[2]}</p>
+${badge(x[3]?"Completed":"Locked")}
+</div>`).join("")}
+</div>
+
+<div class="card">
+<h2>How to earn XP</h2>
+${[
+["Submit an application",10],
+["Log a personalized message",10],
+["Complete a learning topic",25],
+["Solve a coding problem",20],
+["Complete a project",200],
+["Prepare an interview question",10],
+["Receive an offer",500]
+].map(x=>`
+<div class="item between">
+<strong>${x[0]}</strong>
+<span class="badge success">+${x[1]} XP</span>
+</div>`).join("")}
+<small>XP is calculated from your current records, not repeated edits.</small>
+</div>`;
+}
+
+function profile(){
+let p=db.profile;
+
+return heading("My profile","Personalize your career workspace.")+
+`
+<form class="card" onsubmit="saveProfile(event)">
+<h2>Personal details</h2>
+
+<div class="grid g2">
+${field("name","Full name",p.name,"text",true)}
+${field("email","Email address",p.email,"email")}
+${field("phone","Phone",p.phone)}
+${field("college","College",p.college)}
+${field("degree","Degree",p.degree)}
+${field("year","Current year",p.year)}
+${field("role","Preferred internship role",p.role)}
+${field("location","Preferred location",p.location)}
+${area("skills","Actual skills",p.skills)}
+${area("intro","Professional introduction",p.intro)}
+</div>
+
+<h2>Professional links</h2>
+<div class="grid g2">
+${field("github","GitHub",p.github,"url")}
+${field("linkedin","LinkedIn",p.linkedin,"url")}
+${field("portfolio","Portfolio",p.portfolio,"url")}
+${field("resume","Shareable resume link",p.resume,"url")}
+</div>
+
+<button type="submit" class="btn">Save profile</button>
+</form>`;
+}
+
+function saveProfile(e){
+e.preventDefault();
+db.profile=Object.fromEntries(new FormData(e.target));
+save();
+render();
+toast("Profile updated");
+}
+
+function settings(){
+return heading("Settings & backup","Manage daily targets and your personal data.")+
+`
+<div class="grid g2">
+
+<form class="card" onsubmit="saveGoals(event)">
+<h2>Daily missions</h2>
+
+${goalNames.map((x,i)=>`
+<label class="field">${x}
+<input type="number" min="1" max="1440"
+required value="${Number(db.goals[i])}">
+</label>
+<div class="spacer"></div>`).join("")}
+
+<button type="submit" class="btn">Save targets</button>
+</form>
+
+<div class="card">
+<h2>Data backup</h2>
+
+<p class="muted">
+Your personal progress is stored in this browser on this device.
+It is not synchronized to GitHub.
+Export a backup regularly to avoid losing your progress.
+</p>
+
+<div class="row">
+${button("Export backup","exportBackup()")}
+${button("Applications CSV","exportCSV()","ghost")}
+</div>
+
+<div class="spacer"></div>
+<h3>Restore backup</h3>
+<input type="file" accept=".json" onchange="restoreBackup(this)">
+
+<div class="spacer"></div>
+<p class="muted">
+Backups may contain personal and recruiter contact information.
+Keep them private. Do not upload them to a public repository.
+</p>
+
+<h3>Appearance</h3>
+${button("Switch theme","theme()","ghost")}
+
+<div class="spacer"></div>
+<h3>Danger zone</h3>
+${button("Reset all data","resetAll()","red")}
+</div>
+
+</div>
+
+<div class="card">
+<h2>JassyHire</h2>
+<p>Version 1.0 · Personal internship management dashboard</p>
+<p class="muted">Designed for Jassy · B.Tech CSE · Third Year</p>
+</div>`;
+}
+
+function saveGoals(e){
+e.preventDefault();
+db.goals=[...e.target.querySelectorAll("input")].map(x=>Number(x.value));
+save();
+toast("Daily targets updated");
+}
+
+function download(data,name,type){
+let url=URL.createObjectURL(new Blob([data],{type}));
+let a=document.createElement("a");
+a.href=url;
+a.download=name;
+document.body.appendChild(a);
+a.click();
+a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+function exportBackup(){
+download(JSON.stringify(db,null,2),
+"JassyHire-Backup-"+today()+".json","application/json");
+}
+
+async function restoreBackup(input){
+let file=input.files[0];
+if(!file)return;
+
+try{
+if(file.size>5000000)throw Error();
+
+let x=JSON.parse(await file.text());
+
+let arrays=[
+"applications","coding","contacts","projects","outreach"
+];
+
+let validObject=o=>o&&typeof o==="object"&&!Array.isArray(o);
+
+if(!validObject(x)||!validObject(x.profile)||
+typeof x.profile.name!=="string"||
+!arrays.every(k=>Array.isArray(x[k])&&x[k].every(validObject))||
+!validObject(x.daily)||!validObject(x.answers)||
+!validObject(x.progress)||!validObject(x.resume)||
+!Array.isArray(x.goals)||x.goals.length!==6||
+!x.goals.every(v=>Number.isFinite(v)&&v>0&&v<=1440)||
+!Object.values(x.daily).every(d=>Array.isArray(d)&&d.length===6&&
+d.every(n=>Number.isFinite(n)&&n>=0)))throw Error();
+
+if(!confirm("Replace current workspace with this backup?"))return;
+
+db={...structuredClone(initial),...x,
+profile:{...initial.profile,...x.profile}};
+
+save();
+go("dashboard");
+toast("Backup restored");
+}catch{
+toast("Invalid backup. Select a JassyHire JSON backup.");
+}
+}
+
+function exportCSV(){
+let keys=[
+"company","role","status","stipend","location","mode",
+"source","url","date","deadline","follow","interview",
+"recruiter","duration","notes"
+];
+
+function cell(v){
+let s=String(v??"");
+if(/^\s*[=+\-@]/.test(s))s="'"+s;
+return '"'+s.replaceAll('"','""')+'"';
+}
+
+let lines=[
+keys.join(","),
+...db.applications.map(a=>keys.map(k=>cell(a[k])).join(","))
+];
+
+download("\uFEFF"+lines.join("\r\n"),
+"JassyHire-Applications-"+today()+".csv",
+"text/csv;charset=utf-8");
+}
+
+function resetAll(){
+if(confirm("Permanently delete your entire workspace?")){
+if(prompt("Type DELETE to confirm")!=="DELETE")return;
+db=structuredClone(initial);
+save();
+go("dashboard");
+toast("Workspace reset");
+}
+}
+
+render();
+</script>
+
+</body>
+</html>
