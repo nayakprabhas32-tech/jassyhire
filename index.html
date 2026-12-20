@@ -4354,7 +4354,525 @@ toast("Workspace reset");
 
 render();
 </script>
+<style>
+#jassyAIButton{
+position:fixed;
+bottom:25px;
+right:25px;
+z-index:9000;
+background:linear-gradient(135deg,#9333ea,#2563eb);
+color:white;
+padding:16px 24px;
+border:none;
+border-radius:50px;
+font-weight:700;
+font-size:15px;
+box-shadow:0 8px 35px #7c3aed66;
+cursor:pointer;
+}
+#jassyAIWindow{
+display:none;
+position:fixed;
+bottom:95px;
+right:25px;
+width:420px;
+max-width:94vw;
+height:650px;
+max-height:78vh;
+z-index:9001;
+background:#111827;
+border:1px solid #334155;
+border-radius:22px;
+overflow:hidden;
+box-shadow:0 20px 80px #0008;
+color:#f8fafc;
+flex-direction:column;
+}
+#jassyAIWindow *{
+box-sizing:border-box;
+}
+.jaiHeader{
+background:linear-gradient(110deg,#6d28d9,#2563eb);
+padding:18px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+.jaiHeader strong{font-size:20px}
+.jaiHeader button{
+background:#ffffff20;
+color:white;
+padding:8px 12px;
+border-radius:10px;
+}
+#jaiStatus{
+font-size:12px;
+padding:12px 16px;
+color:#c4b5fd;
+background:#192235;
+}
+#jaiMessages{
+flex:1;
+overflow-y:auto;
+padding:15px;
+}
+.jaiBubble{
+padding:14px;
+margin:10px 0;
+border-radius:15px;
+background:#1e293b;
+white-space:pre-wrap;
+overflow-wrap:anywhere;
+font-size:14px;
+line-height:1.65;
+color:#f1f5f9;
+}
+.jaiMine{
+background:#6d28d9;
+margin-left:35px;
+}
+.jaiActions{
+display:flex;
+overflow-x:auto;
+gap:7px;
+padding:10px;
+}
+.jaiActions button{
+white-space:nowrap;
+background:#243047;
+color:#ddd6fe;
+border:1px solid #374151;
+border-radius:18px;
+padding:8px 13px;
+font-size:12px;
+}
+.jaiInput{
+display:flex;
+gap:9px;
+padding:13px;
+border-top:1px solid #334155;
+}
+.jaiInput textarea{
+background:#1e293b;
+border:1px solid #374151;
+color:white;
+border-radius:12px;
+min-height:50px;
+height:60px;
+padding:10px;
+resize:none;
+flex:1;
+}
+.jaiInput button,#jaiActivate{
+background:#7c3aed;
+color:white;
+padding:12px 17px;
+border-radius:12px;
+font-weight:600;
+}
+#jaiActivate{
+margin:10px 15px;
+}
+#jaiProgress{
+height:5px;
+background:#334155;
+}
+#jaiProgressFill{
+height:100%;
+width:0%;
+background:linear-gradient(90deg,#a78bfa,#22d3ee);
+transition:width .3s;
+}
+@media(max-width:500px){
+#jassyAIWindow{
+right:3vw;
+bottom:85px;
+width:94vw;
+}
+#jassyAIButton{
+right:15px;
+bottom:15px;
+}
+}
+</style>
 
+<button id="jassyAIButton">
+✦ Jassy AI
+</button>
+
+<div id="jassyAIWindow">
+
+<div class="jaiHeader">
+<div>
+<strong>✦ Jassy AI</strong>
+<div style="font-size:12px">
+Your personal career assistant
+</div>
+</div>
+<div>
+<button id="jaiClear">Clear</button>
+<button id="jaiClose">✕</button>
+</div>
+</div>
+
+<div id="jaiStatus">AI is ready to be initialized</div>
+
+<div id="jaiProgress">
+<div id="jaiProgressFill"></div>
+</div>
+
+<button id="jaiActivate">
+Activate AI — Free
+</button>
+
+<div id="jaiMessages"></div>
+
+<div class="jaiActions">
+<button data-prompt="0">📅 Daily plan</button>
+<button data-prompt="1">📧 Cold email</button>
+<button data-prompt="2">📄 Resume</button>
+<button data-prompt="3">💻 Learn coding</button>
+<button data-prompt="4">🎤 Interview</button>
+<button data-prompt="5">🚀 Projects</button>
+<button data-prompt="6">🎯 Career advice</button>
+</div>
+
+<div class="jaiInput">
+<textarea id="jaiQuestion"
+placeholder="Ask Jassy AI anything..."></textarea>
+<button id="jaiSend">Send</button>
+</div>
+
+</div>
+
+<script type="module">
+
+const get=id=>document.getElementById(id);
+
+const panel=get("jassyAIWindow");
+const messages=get("jaiMessages");
+const status=get("jaiStatus");
+const activate=get("jaiActivate");
+
+let engine=null;
+let loading=false;
+let busy=false;
+let history=[];
+
+const prompts=[
+"Create a realistic internship preparation schedule for today.",
+"Write a professional cold email asking for an internship. Use placeholders for unknown company details.",
+"Review my saved profile and suggest improvements for my resume.",
+"Teach me Python from absolute zero with a simple example.",
+"Conduct a beginner HR mock interview. Ask one question at a time.",
+"Suggest three beginner-friendly computer science portfolio projects.",
+"Which internship domains should I target based on my actual skills?"
+];
+
+function bubble(text,mine=false){
+const div=document.createElement("div");
+div.className="jaiBubble"+(mine?" jaiMine":"");
+div.textContent=text;
+messages.appendChild(div);
+messages.scrollTop=messages.scrollHeight;
+return div;
+}
+
+function workspace(){
+try{
+const data=JSON.parse(
+localStorage.getItem("jassyhire_workspace_v1")
+)||{};
+
+return {
+name:data.profile?.name||"Jassy",
+degree:data.profile?.degree||"B.Tech CSE",
+year:data.profile?.year||"Third year",
+role:data.profile?.role||"Internship",
+skills:data.profile?.skills||"Beginner",
+projects:(data.projects||[]).slice(0,5).map(p=>({
+name:p.name,
+status:p.status,
+technology:p.tech
+})),
+applications:(data.applications||[]).length,
+offers:(data.applications||[]).filter(
+a=>["Offer","Accepted"].includes(a.status)
+).length,
+topicsCompleted:Object.values(
+data.progress||{}
+).filter(Boolean).length
+};
+
+}catch{
+return {name:"Jassy",degree:"B.Tech CSE"};
+}
+}
+
+function instructions(){
+return `You are Jassy AI, a personal career coach
+and programming tutor.
+
+Student profile:
+${JSON.stringify(workspace()).slice(0,1800)}
+
+Rules:
+Use simple English.
+Give realistic, actionable advice.
+Teach programming from beginner level.
+Help with internship preparation.
+Write professional messages and cover letters.
+Never invent skills or work experience.
+Do not invent current job openings.
+Do not claim to submit applications or send emails.
+Provide concise answers with practical next steps.
+Ask clarifying questions when necessary.`;
+}
+
+get("jassyAIButton").onclick=()=>{
+panel.style.display=
+panel.style.display==="flex"?"none":"flex";
+};
+
+get("jaiClose").onclick=()=>{
+panel.style.display="none";
+};
+
+get("jaiClear").onclick=()=>{
+if(busy)return;
+messages.innerHTML="";
+history=[];
+bubble("Conversation cleared. How can I help you?");
+};
+
+bubble(
+"Hi Jassy! 👋\n\n"+
+"I am your AI career assistant.\n\n"+
+"I can help you with internships, coding, resumes, "+
+"cold emails, interview preparation and projects.\n\n"+
+"Click Activate AI to load the language model."
+);
+
+async function initialize(){
+if(engine)return true;
+if(loading)return false;
+
+if(!navigator.gpu){
+status.textContent="WebGPU unavailable";
+bubble(
+"Your browser does not currently support WebGPU. "+
+"Try an updated version of Chrome on your Mac."
+);
+return false;
+}
+
+const consent=confirm(
+"Download the free local AI model? "+
+"The first setup may use around 1–2 GB of internet data "+
+"and additional device memory. Continue?"
+);
+
+if(!consent)return false;
+
+loading=true;
+activate.disabled=true;
+activate.textContent="Loading AI...";
+
+try{
+
+status.textContent="Checking your Mac's GPU...";
+
+const adapter=await navigator.gpu.requestAdapter();
+
+if(!adapter){
+throw new Error("Compatible GPU unavailable.");
+}
+
+status.textContent="Loading AI engine...";
+
+const webllm=await import(
+"https://esm.run/@mlc-ai/web-llm@0.2.79"
+);
+
+const available=webllm.prebuiltAppConfig.model_list;
+
+const preferred=[
+"Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+"Llama-3.2-1B-Instruct-q4f16_1-MLC",
+"Qwen2.5-0.5B-Instruct-q4f16_1-MLC"
+];
+
+let model=preferred.find(id=>
+available.some(m=>m.model_id===id)
+);
+
+if(!model){
+model=available.find(m=>
+/Qwen2.5-(0.5B|1.5B)-Instruct/.test(m.model_id)
+&&/q4/.test(m.model_id)
+)?.model_id;
+}
+
+if(!model){
+throw new Error("Compatible small AI model not found.");
+}
+
+engine=await webllm.CreateMLCEngine(model,{
+initProgressCallback:report=>{
+const progress=Math.round(
+Math.max(0,Math.min(1,report.progress||0))*100
+);
+
+get("jaiProgressFill").style.width=progress+"%";
+
+status.textContent=
+"Loading AI: "+progress+"% · "+
+(report.text||"Preparing model");
+}
+});
+
+activate.style.display="none";
+
+status.textContent="🟢 Local AI connected";
+
+get("jaiProgressFill").style.width="100%";
+
+bubble(
+"AI activated successfully! 🎉\n\n"+
+"Your local language model is ready.\n\n"+
+"Ask me to create your internship plan."
+);
+
+return true;
+
+}catch(error){
+
+console.error(error);
+
+engine=null;
+status.textContent="AI initialization failed";
+
+activate.disabled=false;
+activate.textContent="Retry AI setup";
+
+bubble(
+"Couldn't load the model.\n\n"+
+error.message+
+"\n\nCheck your internet connection, browser compatibility "+
+"and available memory."
+);
+
+return false;
+
+}finally{
+loading=false;
+}
+}
+
+activate.onclick=initialize;
+
+async function send(){
+const input=get("jaiQuestion");
+const question=input.value.trim();
+
+if(!question||busy)return;
+
+if(!engine){
+bubble("Please click Activate AI first.");
+return;
+}
+
+busy=true;
+get("jaiSend").disabled=true;
+
+input.value="";
+
+bubble(question,true);
+
+const response=bubble("Thinking...");
+
+status.textContent="Jassy AI is thinking...";
+
+try{
+
+const context=[
+{
+role:"system",
+content:instructions()
+},
+...history.slice(-4),
+{
+role:"user",
+content:question.slice(0,3000)
+}
+];
+
+const stream=await engine.chat.completions.create({
+messages:context,
+temperature:0.5,
+max_tokens:550,
+stream:true
+});
+
+let answer="";
+
+for await(const chunk of stream){
+const delta=chunk.choices[0]?.delta?.content||"";
+answer+=delta;
+response.textContent=answer;
+messages.scrollTop=messages.scrollHeight;
+}
+
+if(!answer){
+answer="I couldn't generate a response. Please try again.";
+response.textContent=answer;
+}
+
+history.push(
+{role:"user",content:question.slice(0,3000)},
+{role:"assistant",content:answer}
+);
+
+history=history.slice(-6);
+
+status.textContent="🟢 Local AI connected";
+
+}catch(error){
+
+response.textContent=
+"Unable to generate the answer: "+error.message+
+"\nTry a shorter question or clear the conversation.";
+
+status.textContent="AI response error";
+
+}finally{
+
+busy=false;
+get("jaiSend").disabled=false;
+
+}
+}
+
+get("jaiSend").onclick=send;
+
+get("jaiQuestion").addEventListener("keydown",e=>{
+if(e.key==="Enter"&&!e.shiftKey){
+e.preventDefault();
+send();
+}
+});
+
+document.querySelectorAll(
+"#jassyAIWindow [data-prompt]"
+).forEach(button=>{
+button.onclick=()=>{
+get("jaiQuestion").value=
+prompts[Number(button.dataset.prompt)];
+send();
+};
+});
+
+</script>
 </body>
 </html>
 </body>
