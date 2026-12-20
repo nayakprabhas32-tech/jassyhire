@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JassyHire | Your Career Workspace</title>
+<style>
+*{box-sizing:border-box}
+:root{
+--bg:#090e19;--panel:#111827;--panel2:#172133;
+--border:#233047;--text:#eef2ff;--muted:#94a3b8;
+--primary:#8b5cf6;--secondary:#22d3ee;--green:#34d399;
+--danger:#fb7185;--gold:#fbbf24;--sidebar:#0d1422;
+--shadow:0 8px 28px #00000012;
+}
+body.light{
+--bg:#f4f6fc;--panel:#fff;--panel2:#edf1fa;
+--border:#e1e6f0;--text:#172033;--muted:#64748b;
+--primary:#7c3aed;--secondary:#0891b2;--green:#059669;
+--danger:#e11d48;--gold:#b45309;--sidebar:#fff;
+}
+body{margin:0;background:var(--bg);color:var(--text);
+font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}
+button,a{cursor:pointer}
+a{text-decoration:none;color:inherit}
+button{border:none;transition:.2s}
+button:hover,.btn:hover{transform:translateY(-2px);filter:brightness(1.12)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--secondary)}
+h1,h2,h3,p{margin:0 0 12px}
+h1{font-size:29px;letter-spacing:-1px}
+h2{font-size:19px;letter-spacing:-.5px}
+h3{font-size:15px}
+small,.muted{color:var(--muted)}
+aside{position:fixed;left:0;top:0;bottom:0;width:247px;
+background:var(--sidebar);border-right:1px solid var(--border);
+padding:23px 14px;overflow:auto;z-index:30}
+.brand{font-size:25px;font-weight:850;letter-spacing:-1px;
+display:flex;align-items:center;gap:11px;padding:0 10px 24px}
+.brand b{color:var(--primary)}
+.logo{width:41px;height:41px;border-radius:13px;
+display:grid;place-items:center;color:white;font-size:23px;
+background:linear-gradient(135deg,#8b5cf6,#2563eb)}
+.navtitle{font-size:10px;letter-spacing:1.9px;
+color:var(--muted);padding:19px 14px 7px;font-weight:700}
+.nav{width:100%;background:none;color:var(--muted);text-align:left;
+display:flex;align-items:center;gap:13px;border-radius:10px;
+padding:11px 13px;margin:2px 0;font-weight:500}
+.nav:hover{background:var(--panel2);color:var(--text)}
+.nav.active{background:linear-gradient(110deg,#7c3aed,#6246dc);
+color:white;box-shadow:0 5px 18px #7c3aed24}
+.nav i{font-style:normal;width:22px;text-align:center;font-size:18px}
+main{margin-left:247px;padding:0 29px 45px;max-width:1800px}
+header{display:flex;align-items:center;justify-content:space-between;
+padding:22px 0;gap:12px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.between{display:flex;align-items:center;justify-content:space-between;
+gap:12px;flex-wrap:wrap}
+.avatar{background:linear-gradient(135deg,#8b5cf6,#2563eb);
+color:white;font-size:17px;font-weight:700;
+width:40px;height:40px;border-radius:50%}
+.btn{display:inline-flex;align-items:center;justify-content:center;
+background:var(--primary);color:white;padding:10px 17px;
+border-radius:10px;font-weight:600;gap:7px}
+.btn.ghost{background:var(--panel2);color:var(--text);
+border:1px solid var(--border)}
+.btn.small{padding:7px 11px;font-size:12px}
+.btn.red{background:#f43f5e18;color:var(--danger)}
+.btn.green{background:#10b98120;color:var(--green)}
+.card{background:var(--panel);border:1px solid var(--border);
+border-radius:17px;padding:21px;min-width:0;
+box-shadow:var(--shadow);overflow-wrap:anywhere}
+.grid{display:grid;gap:17px;margin-bottom:19px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.split{grid-template-columns:1.4fr 1fr}
+.full{grid-column:1/-1}
+.hero{background:linear-gradient(115deg,#432287,#5530b7 55%,#1e477d);
+padding:30px;border-radius:20px;margin-bottom:20px;
+position:relative;overflow:hidden;color:#fff}
+.hero:after{content:"";position:absolute;width:270px;height:270px;
+border-radius:50%;border:50px solid #ffffff0b;
+right:-65px;top:-100px}
+.hero>*{position:relative;z-index:2}
+.hero h1{font-size:32px}
+.hero p{color:#e0e7ff;max-width:600px}
+.hero .btn{background:white;color:#5837b3}
+.hero .ghost{background:#ffffff15;color:white;border:1px solid #ffffff30}
+.hero-label{letter-spacing:2px;font-size:10px;font-weight:700;
+color:#c4b5fd;margin-bottom:13px}
+.statNumber{font-size:32px;font-weight:800;letter-spacing:-1px;
+margin:9px 0}
+.statIcon{width:41px;height:41px;display:grid;place-items:center;
+background:#8b5cf619;color:var(--primary);
+border-radius:13px;font-size:22px}
+.bar{height:8px;border-radius:12px;overflow:hidden;
+background:var(--panel2);margin:9px 0}
+.bar span{display:block;height:100%;border-radius:12px;
+background:linear-gradient(90deg,#8b5cf6,#22d3ee);transition:.3s}
+.badge{display:inline-flex;align-items:center;
+padding:5px 11px;border-radius:25px;font-size:12px;
+background:#8b5cf61c;color:var(--primary);font-weight:650}
+.success{background:#10b98117;color:var(--green)}
+.warning{background:#f59e0b17;color:var(--gold)}
+.fail{background:#f43f5e17;color:var(--danger)}
+.item{padding:15px 0;border-bottom:1px solid var(--border)}
+.item:last-child{border:0}
+.empty{text-align:center;color:var(--muted);padding:32px 10px}
+.empty div{font-size:35px;margin-bottom:7px}
+input,select,textarea{width:100%;color:var(--text);
+background:var(--panel2);padding:11px 13px;
+border:1px solid var(--border);border-radius:10px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--primary)}
+textarea{min-height:110px;resize:vertical}
+input[type=checkbox]{width:19px;height:19px;accent-color:#8b5cf6}
+input[type=range]{padding:0;accent-color:#8b5cf6}
+label.field{display:flex;flex-direction:column;gap:6px;
+font-weight:600;font-size:13px}
+label input,label textarea,label select{font-weight:400}
+.spacer{height:17px}
+.tablewrap{overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+td,th{padding:15px 12px;border-bottom:1px solid var(--border)}
+th{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+td select{min-width:140px}
+.overlay{position:fixed;inset:0;background:#020617aa;
+display:flex;align-items:center;justify-content:center;
+padding:15px;backdrop-filter:blur(6px);z-index:60}
+.dialog{background:var(--panel);border:1px solid var(--border);
+padding:25px;border-radius:20px;width:650px;max-width:100%;
+max-height:90vh;overflow:auto}
+.hidden{display:none!important}
+#toast{position:fixed;right:22px;bottom:22px;background:#6d28d9;
+color:white;border-radius:12px;padding:14px 20px;
+z-index:99;box-shadow:0 8px 25px #0003;max-width:90vw}
+#menu{display:none}
+.site{width:46px;height:46px;border-radius:12px;
+display:grid;place-items:center;font-size:22px;
+font-weight:800;background:#8b5cf61b;color:var(--primary);
+margin-bottom:13px}
+.pagehead{margin-bottom:22px}
+.pagehead h1{margin-bottom:3px}
+.note{white-space:pre-wrap;overflow-wrap:anywhere}
+.resumePaper{background:white;color:#222;padding:35px;
+border-radius:6px;font-family:Arial,sans-serif}
+.resumePaper h2{border-bottom:1px solid #bbb;padding-bottom:5px}
+.resumePaper p{white-space:pre-wrap}
+.level{padding:17px;background:var(--panel2);
+border-radius:14px;margin:15px 3px}
+details summary{cursor:pointer;color:var(--secondary);font-weight:600}
+.check{display:flex;align-items:center;gap:10px}
+#shade{display:none}
+@media(max-width:1120px){
+.g4,.g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+.split{grid-template-columns:1fr}
+}
+@media(max-width:830px){
+aside{transform:translateX(-100%);transition:.25s}
+aside.open{transform:translateX(0)}
+main{margin:0;padding:0 15px 35px}
+#menu{display:inline-flex}
+#shade.open{display:block;position:fixed;inset:0;
+background:#02061780;z-index:25}
+.g2{grid-template-columns:1fr}
+.hero{padding:23px}
+.hero h1{font-size:26px}
+.card{padding:17px}
+}
+@media(max-width:500px){
+.g3{grid-template-columns:1fr}
+.grid{gap:11px}
+.statNumber{font-size:27px}
+.statIcon{display:none}
+.desktop{display:none}
+.card{padding:15px}
+h1{font-size:24px}
+.dialog{padding:17px}
+header{padding:16px 0}
+}
+@media print{
+body{background:white}
+body *{visibility:hidden}
+#paper,#paper *{visibility:visible}
+#paper{position:absolute;left:0;top:0;width:100%;
+padding:20px;background:white;color:black}
+}
+</style>
+</head>
+<body>
+
+<div id="shade" onclick="menu()"></div>
+
+<aside id="sidebar">
+<div class="brand">
+<div class="logo">↗</div>
+<span>Jassy<b>Hire</b></span>
+</div>
+<div id="navigation"></div>
+<div id="level"></div>
+</aside>
+
+<main>
+<header>
+<div class="row">
+<button id="menu" class="btn ghost" onclick="menu()">☰</button>
+<div>
+<strong id="title">Dashboard</strong><br>
+<small id="date"></small>
+</div>
+</div>
+<div class="row">
+<button class="btn ghost" onclick="theme()" id="theme">☀</button>
+<button class="btn ghost" onclick="go('reminders')" id="bell">🔔</button>
+<button class="avatar" id="avatar" onclick="go('profile')">J</button>
+</div>
+</header>
+<div id="app"></div>
+</main>
+
+<div class="overlay hidden" id="overlay">
+<div class="dialog" id="dialog"></div>
+</div>
+<div id="toast" class="hidden"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+const key="jassyhire_workspace_v1";
+
+const initial={
+profile:{
+name:"Jassy",
+degree:"B.Tech Computer Science and Engineering",
+year:"3rd Year",
+college:"",
+email:"",
+phone:"",
+role:"Software Development Intern",
+location:"India",
+skills:"",
+github:"https://github.com/nayakprabhas32-tech",
+linkedin:"",
+portfolio:"",
+resume:"",
+intro:"I am Jassy, a third-year B.Tech Computer Science and Engineering student seeking an opportunity to develop practical technical skills and gain industry experience."
+},
+applications:[],
+contacts:[],
+projects:[],
+coding:[],
+outreach:[],
+progress:{},
+daily:{},
+answers:{},
+resume:{},
+goals:[5,3,5,60,1,3],
+light:false
+};
+
+let db=structuredClone(initial);
+
+try{
+let saved=JSON.parse(localStorage.getItem(key));
+if(saved){
+db={...db,...saved,profile:{...db.profile,...saved.profile}};
+}
+}catch{}
+
+const statusList=[
+"Saved","Applied","Assessment","Interview",
+"HR Round","Offer","Accepted","Rejected","Withdrawn","No Response"
+];
+
+const goalNames=[
+"Internship applications",
+"Personalized cold emails",
+"Networking activities",
+"Learning minutes",
+"Coding problems",
+"Interview questions"
+];
+
+const navigation=[
+["WORKSPACE"],
+["dashboard","◫","Dashboard"],
+["discover","⌕","Find Internships"],
+["applications","▤","Applications"],
+["reminders","◷","Reminders"],
+["OUTREACH"],
+["email","✉","Cold Email Studio"],
+["network","↗","LinkedIn & Referrals"],
+["contacts","♧","Recruiters"],
+["PREPARATION"],
+["roadmap","◇","Learning Roadmap"],
+["coding","⌘","Coding Practice"],
+["projects","▣","Projects"],
+["resume","▧","Resume Builder"],
+["interview","◩","Interview Prep"],
+["INSIGHTS"],
+["analytics","▥","Analytics"],
+["achievements","★","Achievements"],
+["profile","◎","My Profile"],
+["settings","⚙","Settings & Backup"]
+];
+
+const learning=[
+["Week 1 · Python Fundamentals",
+"Installing Python","Variables","Data types","Input and output",
+"Operators","Conditions","Loops"],
+["Week 2 · Programming Skills",
+"Functions","Lists","Dictionaries","Strings","Tuples",
+"File handling","Basic problem solving"],
+["Week 3 · Database Fundamentals",
+"SQL basics","SELECT queries","WHERE conditions",
+"GROUP BY","Joins","Primary and foreign keys","Normalization"],
+["Week 4 · Web Development",
+"HTML","CSS","JavaScript basics","DOM manipulation",
+"Responsive design","Git","GitHub"],
+["Week 5 · First Project",
+"Choose project idea","Plan features","Build interface",
+"Implement functionality","Test project","Write README"],
+["Week 6 · Portfolio",
+"Second project","GitHub documentation","Portfolio website",
+"Deploy project","Create resume","Update LinkedIn"],
+["Week 7 · Interview Fundamentals",
+"Arrays","Searching","Sorting","OOP","DBMS",
+"Operating systems","Computer networks"],
+["Week 8 · Placement Preparation",
+"HR questions","Aptitude","Technical revision",
+"Mock interview","Improve resume","Review applications"]
+];
+
+const questions=[
+["HR","Tell me about yourself.",
+"Introduce yourself, your education, relevant skills, one genuine project and the type of opportunity you are looking for."],
+["HR","Why should we hire you?",
+"Explain what you can contribute, your willingness to learn and a real example demonstrating your effort."],
+["HR","Why do you want this internship?",
+"Connect the company's work with your learning goals and career interests."],
+["HR","What is your biggest weakness?",
+"Mention a real weakness and explain the steps you are taking to improve it."],
+["HR","Where do you see yourself in five years?",
+"Describe the technical and professional skills you want to develop."],
+["HR","Tell me about a difficult situation.",
+"Use STAR: Situation, Task, Action and Result."],
+["Python","What is Python?",
+"Python is a high-level, general-purpose programming language known for its readable syntax."],
+["Python","What is a list?",
+"A list is an ordered, mutable collection of elements."],
+["Python","What is a dictionary?",
+"A dictionary stores key-value pairs and allows lookup by key."],
+["C","What is a pointer?",
+"A pointer is a variable whose value is an address, typically the address of another object or function."],
+["C","What is an array?",
+"An array stores elements of the same type in contiguous memory."],
+["OOP","What are the four pillars of OOP?",
+"Encapsulation, abstraction, inheritance and polymorphism."],
+["OOP","What is inheritance?",
+"Inheritance allows a class to derive properties or behavior from another class."],
+["DBMS","What is a primary key?",
+"A primary key uniquely identifies each row in a table and cannot contain null values."],
+["DBMS","What is a foreign key?",
+"A foreign key establishes a relationship with a referenced key in another or the same table."],
+["SQL","What is a JOIN?",
+"A JOIN combines rows from tables according to a related condition."],
+["OS","What is a process?",
+"A process is an instance of a program in execution."],
+["OS","What is a thread?",
+"A thread is a unit of execution within a process."],
+["OS","What is deadlock?",
+"Deadlock occurs when participants wait indefinitely for resources held by one another."],
+["Networks","What is an IP address?",
+"An IP address identifies a network interface for communication using Internet Protocol."],
+["Networks","TCP versus UDP?",
+"TCP provides reliable ordered delivery. UDP sends datagrams without guaranteeing delivery or order."],
+["DSA","What is a stack?",
+"A stack follows Last In, First Out."],
+["DSA","What is a queue?",
+"A queue generally follows First In, First Out."],
+["DSA","What is binary search?",
+"Binary search repeatedly halves the search interval in sorted data, taking O(log n) comparisons."],
+["Git","What is Git?",
+"Git is a distributed version control system that tracks changes to files."]
+];
+
+let current="dashboard";
+let timer;
+
+function esc(v){
+return String(v??"").replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",
+'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+function today(offset=0){
+let d=new Date();
+d.setDate(d.getDate()+offset);
+return d.getFullYear()+"-"+
+String(d.getMonth()+1).padStart(2,"0")+"-"+
+String(d.getDate()).padStart(2,"0");
+}
+
+function fmt(d){
+return d?new Date(d+"T12:00:00").toLocaleDateString(
